@@ -271,12 +271,7 @@ class OAuthDataCookie(DataCookie):
             OAuthError: failed to get a connection to the OSM API or the API responded with code 500
         """
         try:
-            url = "{}permissions.json".format(self.config.API_URL_BASE)
-            headers = {
-                "Authorization": "Bearer {}".format(self.access_token),
-                "User-Agent": "{} @ {}".format(OAuthDataCookie.user_agent, self.config.HOSTNAME),
-            }
-            r = requests.get(url=url, headers=headers)
+            r = self._api_request("permissions.json")
         except ConnectionError as err:
             raise OAuthError("failed to (re)check the authorization", "502 Bad Gateway") from err
         if r.status_code == 500:
@@ -288,6 +283,22 @@ class OAuthDataCookie(DataCookie):
             raise OAuthError("Failed to parse response of OSM API when checking the authorization", "502 Bad Gateway")
         permissions = api_response.get("permissions", [])
         return "allow_openid" in permissions
+
+    def _api_request(self, path):
+        """Make a HTTP GET request to the OSM API.
+
+        Returns:
+            requests.Response: result of the request with status code, body etc.
+
+        Raises:
+            ConnectionError: if network connection fails
+        """
+        url = "{}{}".format(self.config.API_URL_BASE, path)
+        headers = {
+            "Authorization": "Bearer {}".format(self.access_token),
+            "User-Agent": "{} @ {}".format(OAuthDataCookie.user_agent, self.config.HOSTNAME),
+        }
+        return requests.get(url=url, headers=headers)
 
     def output(self, output_format="http"):
         """
