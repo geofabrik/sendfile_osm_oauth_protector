@@ -129,7 +129,7 @@ The form will ask you for the following informations:
 * Name: choose one yourself. Mind that it will be shown to the user.
 * Redirect URIs: enter the following two URIs: `https://YOUR_HOSTNAME/oauth2_callback` and `https://YOUR_HOSTNAME/get_cookie`
 * Confidential application: yes
-* Permissions: check "read user settings"
+* Permissions: check "Sign in using OpenStreetMap (openid)"
 
 The form will return a client ID and a client secret. Save them in the configuration at `/srv/osm-internal-auth/sendfile_osm_oauth_protector/config.py`.
 

@@ -243,7 +243,6 @@ def application(environ, start_response):
     # Otherwise all users would have to re-authenticate and re-authorize access again at the
     # moment we change our keys.
     # The old key is determined using a property of the cookie sent by the user.
-
     try:
         oauth_cookie = OAuthDataCookie(config, environ, False, key_manager)
     except InternalError:

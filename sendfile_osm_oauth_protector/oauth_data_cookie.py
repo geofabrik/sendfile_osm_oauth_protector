@@ -13,6 +13,8 @@ from sendfile_osm_oauth_protector.internal_error import InternalError
 
 
 class OAuthDataCookie(DataCookie):
+    user_agent = "sendfile_osm_oauth_protector"
+
     def __init__(self, config, environ, cookie_api=False, key_manager=None):
         """
         Args:
@@ -46,7 +48,7 @@ class OAuthDataCookie(DataCookie):
         if path:
             query_str_appendix = "path={}".format(urllib.parse.quote(path))
             redirect_uri = "{}?{}".format(redirect_uri, query_str_appendix)
-        return OAuth2Session(self.config.CLIENT_ID, redirect_uri=redirect_uri, scope=["read_prefs"], state=state)
+        return OAuth2Session(self.config.CLIENT_ID, redirect_uri=redirect_uri, scope=["openid"], state=state)
 
     def reconstruct_url(environ, with_query_string=False, append_to_query_string=None, skip_keys=[]):
         """
@@ -269,15 +271,23 @@ class OAuthDataCookie(DataCookie):
             OAuthError: failed to get a connection to the OSM API or the API responded with code 500
         """
         try:
-            url = "{}user/details".format(self.config.API_URL_BASE)
-            r = requests.get(url=url, headers={"Authorization": "Bearer {}".format(self.access_token)})
+            url = "{}permissions.json".format(self.config.API_URL_BASE)
+            headers = {
+                "Authorization": "Bearer {}".format(self.access_token),
+                "User-Agent": "{} @ {}".format(OAuthDataCookie.user_agent, self.config.HOSTNAME),
+            }
+            r = requests.get(url=url, headers=headers)
         except ConnectionError as err:
             raise OAuthError("failed to (re)check the authorization", "502 Bad Gateway") from err
-        if r.status_code == 200:
-            return True
         if r.status_code == 500:
             raise OAuthError("received error 500 when (re)checking the authorization", "502 Bad Gateway")
-        return False
+        if r.status_code != 200:
+            return False
+        api_response = r.json()
+        if type(api_response) is not dict:
+            raise OAuthError("Failed to parse response of OSM API when checking the authorization", "502 Bad Gateway")
+        permissions = api_response.get("permissions", [])
+        return "allow_openid" in permissions
 
     def output(self, output_format="http"):
         """
