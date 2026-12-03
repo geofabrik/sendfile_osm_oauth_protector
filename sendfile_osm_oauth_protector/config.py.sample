@@ -6,7 +6,16 @@ class Config:
     """Configuration
 
     Attributes:
-        DOCUMENT_ROOT: document root of the web server, used to build absolute paths for the X-Sendfile header
+        DOCUMENT_ROOT (str): document root of the web server, used to build
+                             absolute paths for file delivery. Not necessary if the
+                             application is run with mod_wsgi in daemon mode.
+        PRIVATE_ALIAS (str): If the application is run in daemon mode, this property
+                             provides the Apache alias which will be prepended to all
+                             paths of the requested files. Your Apache configuration should
+                             refuse all external requests to this alias with HTTP 403 but
+                             all internal requests should pass. See
+                             https://modwsgi.readthedocs.io/en/master/user-guides/delegating-file-serving.html#the-apache-configuration
+                             for details.
         AUTH_TIMEOUT (int): interval when the next check of the access tokens is necessary.
         RECHECK (bool): enable/disable the recheck of the authorization by only requesting a protected resource using an existing access token
                         If you set this property to true, cookies shared/published by users can be used by everyone forever. It is strongly recommended
@@ -39,6 +48,7 @@ class Config:
     def __init__(self):
         # pylint: disable=F841
         self.DOCUMENT_ROOT = "/var/www/html/"
+        self.PRIVATE_PREFIX = "/privatefiles"
         self.AUTH_TIMEOUT = 48
         self.RECHECK = False
         self.INDEX_PAGES = ["index.html"]
@@ -61,13 +71,13 @@ class Config:
         self.AUTHORIZATION_URL = "https://www.openstreetmap.org/oauth2/authorize"
         self.TOKEN_URL = "https://www.openstreetmap.org/oauth2/token"
         self.API_URL_BASE = "https://api.openstreetmap.org/api/0.6/"
-        self.CALLBACK = "https://ortelius.geofabrik.de/oauth2_callback"
+        self.CALLBACK = "https://osm-internal.geofabrik.de/oauth2_callback"
 
         self.CLIENT_ID = "STUVekasdfghjklqwertzuioyxcvbnm654gh"
         self.CLIENT_SECRET = "A7650123456789lokimjunhzbgtvfrcdexyX8USHPX"
 
         self.KEY_DIR = "/srv/osm-internal-auth/keys/"
-        self.KEY_NAME = "test-2018-04-12"
+        self.KEY_NAME = "firstCookieKey"
 
         self.COOKIE_NAME = "myservice_oauth"
         self.COOKIE_SECURE = True

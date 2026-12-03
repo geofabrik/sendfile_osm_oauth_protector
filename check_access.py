@@ -1,10 +1,25 @@
 #! /usr/bin/env python3
 
+import errno
 import os
 import os.path
 import mimetypes
 import jinja2
 import urllib.parse
+import sys
+
+# Detect mod_wsgi
+mod_wsgi_daemon = False
+try:
+    import mod_wsgi
+    try:
+        v = mod_wsgi.version
+        mod_wsgi_daemon = (mod_wsgi.process_group != "")
+    except AttributeError:
+        pass
+    # Put code here which should only run when mod_wsgi is being used.
+except (ImportError, ModuleNotFoundError):
+    pass
 
 from sendfile_osm_oauth_protector.oauth_data_cookie import OAuthDataCookie
 from sendfile_osm_oauth_protector.authentication_state import AuthenticationState
@@ -62,10 +77,19 @@ def index_listing(path_on_disk, path, start_response):
     return [site]
 
 
-def grant_access(oauth_cookie, start_response, path):
+def grant_access(environ, oauth_cookie, start_response, path):
     """
-    Return code 200 and tell Apache to send the file using the X-Sendfile header.
+    Return code 200 and initiates serving of the file to the client.
     This function also sets the authentication cookie.
+
+    Depending on the configuration, any of the following methods to serve the file
+    is choosen:
+
+    * mod_wsgi daemon mode: HTTP Location header
+      (https://modwsgi.readthedocs.io/en/master/user-guides/delegating-file-serving.html)
+    * if available: File Wrapper Extension
+      (https://modwsgi.readthedocs.io/en/master/user-guides/file-wrapper-extension.html)
+    * serving file directly otherwise
 
     Args:
         oauth_cookie (OAuthDataCookie)
@@ -79,6 +103,11 @@ def grant_access(oauth_cookie, start_response, path):
     # if path is empty (i.e. directory requested), return index.html or whatever is defined in
     # config.INDEX_PAGES
     response_headers = [("Set-Cookie", oauth_cookie.output())]
+    if mod_wsgi_daemon:
+        location = config.PRIVATE_PREFIX + path
+        response_headers.append(("Location", location))
+        start_response(status, response_headers)
+        return []
     document_root = config.DOCUMENT_ROOT
     if document_root.endswith("/"):
         document_root = document_root[:-1]
@@ -107,14 +136,34 @@ def grant_access(oauth_cookie, start_response, path):
         return respond_error("404 Not Found", start_response,
                              "The requested resouce could not be found or is not accessible.",
                              response_headers)
-    response_headers.append(("X-Sendfile", path_on_disk))
+    try:
+        file_size = os.path.getsize(path_on_disk)
+        f = open(path_on_disk, "rb")
+    except OSError as e:
+        if e.errno == errno.EPERM:
+            # Not using deny_access function because this is likely an error on server side.
+            return respond_error("403 Forbidden", start_response,
+                                 "The requested resouce is not accessible.",
+                                 response_headers)
+        if e.errno == errno.ENOENT:
+            return respond_error("404 Not Found", start_response,
+                                 "The requested resouce does not exist.",
+                                 response_headers)
+        else:
+            sys.stderr.write("OSError errno={} for {}\n".format(e.errno, path_on_disk))
+            return respond_error("500 Internal Server Error", start_response,
+                                 "Something went wrong on server-side.",
+                                 response_headers)
+    response_headers.append(("Content-length", str(file_size)))
     # set Content-type
     mime_type = mimetypes.guess_type(path_on_disk, False)
     if not mime_type[0]:
         mime_type = [config.MIME_TYPES.get(os.path.splitext(path_on_disk)[1], "application/octet-stream"), None]
     response_headers.append(("Content-type", mime_type[0]))
     start_response(status, response_headers)
-    return []
+    if "wsgi.file_wrapper" in environ:
+        return environ["wsgi.file_wrapper"](f)
+    return iter(lambda: f.read(4096), b'')
 
 
 def show_landing_page(environ, start_response, path):
@@ -214,10 +263,10 @@ def application(environ, start_response):
     elif auth_state == AuthenticationState.SHOW_LANDING_PAGE:
         return show_landing_page(environ, start_response, path_info)
     elif auth_state == AuthenticationState.OAUTH_ACCESS_TOKEN_VALID:
-        return grant_access(oauth_cookie, start_response, path_info)
+        return grant_access(environ, oauth_cookie, start_response, path_info)
     elif auth_state == AuthenticationState.OAUTH_ACCESS_TOKEN_RECHECK and config.RECHECK:
         if oauth_cookie.check_with_osm_api():
-            return grant_access(oauth_cookie, start_response, path_info)
+            return grant_access(environ, oauth_cookie, start_response, path_info)
         return deny_access(oauth_cookie, start_response, "It was not possible to check if you are still entitled to download the requested resource.")
     elif auth_state == AuthenticationState.SIGNATURE_VERIFICATION_FAILED:
         return deny_access(oauth_cookie, start_response, "The authentication cookie is tampered or otherwise corrupted.")

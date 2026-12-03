@@ -8,12 +8,11 @@
 sudo apt install python3-cryptography python3-requests python3-requests-oauthlib python3-nacl python3-oauthlib python3-jinja2
 ```
 
-* Install and enable `mod_wsgi` (Python 3) and `mod_sendfile`. On Debian and Ubuntu do
+* Install and enable `mod_wsgi` (Python 3), `mod_rewrite` and `mod_headers`. On Debian and Ubuntu do
 
 ```sh
 sudo apt install libapache2-mod-wsgi-py3 libapache2-mod-xsendfile
-sudo a2enmod wsgi
-sudo a2enmod xsendfile
+sudo a2enmod wsgi rewrite headers
 ```
 
 * Clone this repository to `/srv/osm-internal-auth/`
@@ -92,14 +91,23 @@ WSGIPythonPath /srv/osm-internal-auth/
             Require all granted
     </Directory>
 
-    # enable mod_xsendfile for this virtual host
-    XSendFile On
+    # If your your WSGI application runs is served using mods_wgsi and run in daemon
+    # mode (it does if you configure it as described above), the application will
+    # delegate file serving to Apache by setting a Location header to all responses
+    # with HTTP status code 200. That Location header will point to an aliased path which
+    # must not be accessible from outside. Otherwise a user could circumvent the
+    # authentication.
+    # See https://modwsgi.readthedocs.io/en/master/user-guides/delegating-file-serving.html#the-apache-configuration
+    # for details.
+    Alias /private/ /var/www/protected_website/
+    RewriteEngine On
+    RewriteCond %{THE_REQUEST} ^\S+\s/private/
+    RewriteRule ^/private/ - [F]
 
-    # Set search path.
-    # All paths in the X-Sendfile header will be append to this path
-    # This means if `X-Senfile: /subpage/index.html` is requested,
-    # Apache will deliver `/var/www/protected_website/subpage/index.html`.
-    XSendFilePath /var/www/protected_website/
+    # Access control depends on the presence of a valid cookie. Therefore,
+    # you have to set a HTTP header "Vary: Cookie". Otherwise the browser will cache
+    # the response and retrieve the resource from its cache even after logout.
+    Header append Vary Cookie
 
     # grant read permissions for files in the document root
     <Location />

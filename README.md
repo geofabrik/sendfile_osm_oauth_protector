@@ -32,9 +32,12 @@ This tool is suitable for statically served websites only using Apache.
 Requirements:
 
 * Apache
-* mod_xsendfile
-* mod_wsgi or any other WSGI server
+* mod_wsgi (recommended) or any other WSGI server
 
+If you do not use mod_wsgi in daemon mode or if you use a WSGI server which does
+not delegate file serving to the web server, all files to be delivered to the client
+must be located in the document root or you have to rewrite the requested HTTP paths
+before the web server hands over the request to the WSGI application.
 
 ## Documentation
 
