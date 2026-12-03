@@ -8,6 +8,13 @@ import jinja2
 import urllib.parse
 import sys
 
+from sendfile_osm_oauth_protector.oauth_data_cookie import OAuthDataCookie
+from sendfile_osm_oauth_protector.authentication_state import AuthenticationState
+from sendfile_osm_oauth_protector.config import Config
+from sendfile_osm_oauth_protector.key_manager import KeyManager
+from sendfile_osm_oauth_protector.oauth_error import OAuthError
+from sendfile_osm_oauth_protector.internal_error import InternalError
+
 # Detect mod_wsgi
 mod_wsgi_daemon = False
 try:
@@ -20,13 +27,6 @@ try:
     # Put code here which should only run when mod_wsgi is being used.
 except (ImportError, ModuleNotFoundError):
     pass
-
-from sendfile_osm_oauth_protector.oauth_data_cookie import OAuthDataCookie
-from sendfile_osm_oauth_protector.authentication_state import AuthenticationState
-from sendfile_osm_oauth_protector.config import Config
-from sendfile_osm_oauth_protector.key_manager import KeyManager
-from sendfile_osm_oauth_protector.oauth_error import OAuthError
-from sendfile_osm_oauth_protector.internal_error import InternalError
 
 
 config = Config()
