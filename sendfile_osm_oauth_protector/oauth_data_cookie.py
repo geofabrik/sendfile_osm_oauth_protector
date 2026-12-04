@@ -240,7 +240,7 @@ class OAuthDataCookie(DataCookie):
         if is_redirected_from_osm and datetime.datetime.utcnow() > self.valid_until:
             return AuthenticationState.LOGGED_IN
         if datetime.datetime.utcnow() > self.valid_until:
-            return AuthenticationState.OAUTH_ACCESS_TOKEN_RECHECK
+            return AuthenticationState.EXPIRED
         return AuthenticationState.OAUTH_ACCESS_TOKEN_VALID
 
     def check_with_osm_api(self):

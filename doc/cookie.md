@@ -34,11 +34,11 @@ An usal OAuth 2 implementation would store this token on the server in some kind
 
 *valid_until* is the date when the authorization will be checked by requesting a protected resource from the OSM API. The date uses following format: `%Y-%m-%d:%H:%M:%S`
 
-The application will perform a check only in a certain interval. This is a compromise between performance and security. On the one hand, it is possible to use revoked access tokens for a certain time but it will fail when the next check is done. On the other hand, the application can (currently not implemented) suspend the check for a certain time if the OSM API is not accessible (e.g. down or responding with code 500 or similar).
+The application will perform a check only in a certain interval. This is a compromise between performance and security. On the one hand, it is possible to use revoked access tokens for a certain time but it will fail when the next check is done.
 
 If the such a check is done, valid_until will be set to the date and time when the next check is necessary. This date will be signed (and encrypted) and attackers have to break the digital signature to circumvent a recheck. 
 
-**It is recommended to disable the checking and force users to request a new access token.** Otherwise cookies published by users who want to "circumvent" the authentication "chicane" can be used until their owner revokes the access token which probably never happens. Forcing re-authentication in a certain interval, limits the usage such published cookies work until the nex authentication and authorization is necessary.
+**Rechecking existing OAuth2 access tokens instead of requiring a re-authentication was removed because nobody used this feature.** Rechecking was security hole if the cookie was published by users who want to "circumvent" the authentication "chicane". Forcing re-authentication in a certain interval, limits the usability of leaked cookies until the next authentication (by defautl 48 hours).
 
 
 ## Logout

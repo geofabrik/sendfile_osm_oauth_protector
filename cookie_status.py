@@ -48,10 +48,8 @@ def application(environ, start_response):
     auth_state = oauth_cookie.get_state()
     if auth_state == AuthenticationState.OAUTH_ACCESS_TOKEN_VALID:
         return cookie_valid(start_response, oauth_cookie.valid_until)
-    elif auth_state == AuthenticationState.OAUTH_ACCESS_TOKEN_RECHECK and config.RECHECK:
-        if oauth_cookie.check_with_osm_api():
-            return cookie_valid(start_response, oauth_cookie.valid_until)
-        return respond_error("403 Forbidden", start_response, "access_token_use_failed", "We are unable to verify if you are a member of the OSM community. Your OSM account is blocked or you revoked our OAuth access token.")
+    elif auth_state == AuthenticationState.EXPIRED:
+        return respond_error("403 Forbidden", start_response, "access_token_expired", "Your access token is expired.")
     elif oauth_cookie.valid_until < datetime.datetime.utcnow():
         return cookie_outdated(start_response, oauth_cookie.valid_until)
     return respond_error("400 Bad Request", start_response, "unknown", "We don't know but we are sure that your cookie doesn't work.")

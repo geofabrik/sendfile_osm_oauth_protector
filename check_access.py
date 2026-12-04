@@ -263,10 +263,8 @@ def application(environ, start_response):
         return show_landing_page(environ, start_response, path_info)
     elif auth_state == AuthenticationState.OAUTH_ACCESS_TOKEN_VALID:
         return grant_access(environ, oauth_cookie, start_response, path_info)
-    elif auth_state == AuthenticationState.OAUTH_ACCESS_TOKEN_RECHECK and config.RECHECK:
-        if oauth_cookie.check_with_osm_api():
-            return grant_access(environ, oauth_cookie, start_response, path_info)
-        return deny_access(oauth_cookie, start_response, "It was not possible to check if you are still entitled to download the requested resource.")
+    elif auth_state == AuthenticationState.EXPIRED:
+        return deny_access(oauth_cookie, start_response, "Your access token is expired.")
     elif auth_state == AuthenticationState.SIGNATURE_VERIFICATION_FAILED:
         return deny_access(oauth_cookie, start_response, "The authentication cookie is tampered or otherwise corrupted.")
     else:

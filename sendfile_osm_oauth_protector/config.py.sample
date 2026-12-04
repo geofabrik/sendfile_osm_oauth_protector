@@ -17,10 +17,6 @@ class Config:
                              https://modwsgi.readthedocs.io/en/master/user-guides/delegating-file-serving.html#the-apache-configuration
                              for details.
         AUTH_TIMEOUT (int): interval when the next check of the access tokens is necessary.
-        RECHECK (bool): enable/disable the recheck of the authorization by only requesting a protected resource using an existing access token
-                        If you set this property to true, cookies shared/published by users can be used by everyone forever. It is strongly recommended
-                        to disable it and force users to go through the authentication and authorization process when AUTH_TIMEOUT is over. Otherwise users can make this
-                        protection a farce by publishing their cookie.
         INDEX_PAGES (list of str): list of filenames to look for if the requested source is a directory. This is the list is the equivalent of Apache's DirectoryIndex directive.
         INDEX_LISTING (bool): create a directory listing if no index page is present and the clients request points to a directory
         INDEX_LISTING_TEMPLATE (str): name of the template file for the directory listing
@@ -50,7 +46,6 @@ class Config:
         self.DOCUMENT_ROOT = "/var/www/html/"
         self.PRIVATE_PREFIX = "/privatefiles"
         self.AUTH_TIMEOUT = 48
-        self.RECHECK = False
         self.INDEX_PAGES = ["index.html"]
         self.INDEX_LISTING = False
         self.INDEX_LISTING_TEMPLATE = "index.tmpl"
