@@ -11,7 +11,6 @@ import sys
 from sendfile_osm_oauth_protector.oauth_data_cookie import OAuthDataCookie
 from sendfile_osm_oauth_protector.authentication_state import AuthenticationState
 from sendfile_osm_oauth_protector.config import Config
-from sendfile_osm_oauth_protector.key_manager import KeyManager
 from sendfile_osm_oauth_protector.oauth_error import OAuthError
 from sendfile_osm_oauth_protector.internal_error import InternalError
 
@@ -30,7 +29,6 @@ except (ImportError, ModuleNotFoundError):
 
 
 config = Config()
-key_manager = KeyManager(config.KEY_DIR)
 jinja2_version = jinja2.__version__.split(".")
 env = jinja2.Environment(loader=jinja2.FileSystemLoader(searchpath=config.TEMPLATES_PATH),
                          trim_blocks=True,
@@ -244,7 +242,7 @@ def application(environ, start_response):
     # moment we change our keys.
     # The old key is determined using a property of the cookie sent by the user.
     try:
-        oauth_cookie = OAuthDataCookie(config, environ, False, key_manager)
+        oauth_cookie = OAuthDataCookie(config, environ, False)
     except InternalError:
         return respond_error("400 Bad Request", start_response, "Cookie verification failed. Your cookie was signed using a key which is not available on the server.")
     auth_state = oauth_cookie.get_state()

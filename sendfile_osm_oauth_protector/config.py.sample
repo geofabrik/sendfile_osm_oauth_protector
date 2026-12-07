@@ -34,8 +34,8 @@ class Config:
         ACCESS_TOKEN_URL: URL to request an access token
         API_URL_BASE: URL base of the OSM API to be used
         CALLBACK: location the client should be redirected to after they have authorized access on osm.org
-        KEY_DIR: path to a directory where the keys are stored
-        KEY_NAME: default key to use (prefix of the file name)
+        PRIVATE_KEY: PEM-formatted private key, a multiline string
+        PUBLIC_KEY: PEM-formatted public key, a multiline string
 
         COOKIE_NAME: name of the cookie to be used to store access tokens and access token secrets
         COOKIE_SECURE: set the 'secure' tag for all authentication cookies
@@ -71,8 +71,20 @@ class Config:
         self.CLIENT_ID = "STUVekasdfghjklqwertzuioyxcvbnm654gh"
         self.CLIENT_SECRET = "A7650123456789lokimjunhzbgtvfrcdexyX8USHPX"
 
-        self.KEY_DIR = "/srv/osm-internal-auth/keys/"
-        self.KEY_NAME = "firstCookieKey"
+        self.PUBLIC_KEY = """-----BEGIN PUBLIC KEY-----
+7IchxKbsEkrlw3Nc1fiwrgPODKkDM5Cm3QdSFRxgiIyG4bsFwFKXBQPdzjr6zeM5
+8d2r0BQDIulNxLqLA5xwlatfKk9ENlAiTf60cPs01zmrOggrgoCJha9UeYJMylV8
+H29S2LskyQDXTa41F9AfN33fwyKb8JmyWjI8GUuznTSvlSFxkeNSLoMoIMpLrZbl
+KkraVLHt4DF4md7un1h8hDB5quXFAUUGMFJRHj64HXLGZEcjV12lZXrZ5x7qJJYK
+-----END PUBLIC KEY-----
+"""
+        self.PRIVATE_KEY = """-----BEGIN PRIVATE KEY-----
+r9EN8d2AioTf60cPs01zrOggrs0BQDIulNxLqLA5xwlatfKkoCJha9UeYJMylV8/
+aXFAKkrUGkMFJRHj64HXLGZEcjVLHat4DF4md7un1h8hDB5qu12lZXrZ5x7qJJYK
+SKb8H29mjyWjI8GUuznTSvlSFx2qLskyQDXTa41F9AfN33fwyeNSLoMoIMpLrZbl
+hkDM7IcCm3QdSFzRxgiIyG4bsFxKbs9Ekrlw3Nc1fiwrgPODKFKXBQPdzjr6zeM5
+-----END PRIVATE KEY-----
+"""
 
         self.COOKIE_NAME = "myservice_oauth"
         self.COOKIE_SECURE = True

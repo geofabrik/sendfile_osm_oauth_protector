@@ -3,13 +3,11 @@
 import json
 import datetime
 from sendfile_osm_oauth_protector.config import Config
-from sendfile_osm_oauth_protector.key_manager import KeyManager
 from sendfile_osm_oauth_protector.oauth_data_cookie import OAuthDataCookie
 from sendfile_osm_oauth_protector.authentication_state import AuthenticationState
 from sendfile_osm_oauth_protector.oauth_error import OAuthError
 
 config = Config()
-key_manager = KeyManager(config.KEY_DIR)
 
 
 def build_json(code, message, description, expires=None):
@@ -41,7 +39,7 @@ def application(environ, start_response):
     if "HTTP_COOKIE" not in environ:
         return respond_error("400 Bad Request", start_response, "no_cookie_provided", "No cookie provided.")
     try:
-        oauth_cookie = OAuthDataCookie(config, environ, True, key_manager)
+        oauth_cookie = OAuthDataCookie(config, environ, True)
     except OAuthError:
         return respond_error("400 Bad Request", start_response, "cookie_verification_failed", "Cookie verification failed. Your cookie was signed using a key which is not available on the server.")
 

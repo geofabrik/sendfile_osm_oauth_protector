@@ -41,9 +41,4 @@ Values of `cookie_status` (associated HTTP status code in braces):
 * `no_cookie_provided`: You did not provide a cookie. (400)
 * `cookie_verification_failed`: Your cookie was encrypted and signed with a
   different key (in most cases on a different server). (400)
-* `access_token_use_failed`: This code is returned by servers which recheck
-  your OSM authorization when the cookies expires instead of forcing you to
-  retrieve a new cookie. This code is returned if you revoked the access token on
-  osm.org or if your account was deleted. It might be returned for blocked user
-  accounts, too. (403)
 * `unknown`: unknown error, all checks failed. Your cookie is invalid. (400)

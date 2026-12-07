@@ -1,26 +1,25 @@
 import datetime
-import base64
 import urllib.parse
 import requests
 from requests_oauthlib import OAuth2Session
-import nacl.exceptions
+import jwt
 import wsgiref.util
 
 from sendfile_osm_oauth_protector.data_cookie import DataCookie
 from sendfile_osm_oauth_protector.authentication_state import AuthenticationState
 from sendfile_osm_oauth_protector.oauth_error import OAuthError
-from sendfile_osm_oauth_protector.internal_error import InternalError
 
 
 class OAuthDataCookie(DataCookie):
     user_agent = "sendfile_osm_oauth_protector"
+    algorithm = 'RS512'
 
-    def __init__(self, config, environ, cookie_api=False, key_manager=None):
+    def __init__(self, config, environ, cookie_api=False):
         """
         Args:
             config (Config): configuration
             environ (Dictionary): contains CGI environment variables (see PEP 0333)
-            key_manager (KeyManager): key store holding keys for encryption and signatures
+            cookie_api (boolean): whether called from check_access.py or as part of the Cookie REST API
         """
         super(OAuthDataCookie, self).__init__(config)
         self.read_cookie(environ)
@@ -29,15 +28,6 @@ class OAuthDataCookie(DataCookie):
         self.cookie_api = cookie_api
         self.path_info = environ["PATH_INFO"]
         self.script_name = environ["SCRIPT_NAME"]
-        self.key_manager = key_manager
-        if self.key_manager is not None:
-            try:
-                self.read_crypto_box = None
-                self.write_crypto_box = self.key_manager.boxes[config.KEY_NAME]
-                self.verify_key = None
-                self.sign_key = self.key_manager.signing_keys[config.KEY_NAME]
-            except KeyError as err:
-                raise InternalError("key not found") from err
         self.access_token = ""
         self.valid_until = datetime.datetime.utcnow() - datetime.timedelta(hours=config.AUTH_TIMEOUT)
 
@@ -96,16 +86,6 @@ class OAuthDataCookie(DataCookie):
                 url += '?' + append_to_query_string
         return url
 
-    def _load_read_keys(self, key_name):
-        """
-        Fetch the keys for decrypting and verification of the cookie provided by the client.
-
-        Args:
-            key_name (str): name of the key to look up in the key manager
-        """
-        self.read_crypto_box = self.key_manager.boxes[key_name]
-        self.verify_key = self.key_manager.verify_keys[key_name]
-
     def get_authorization_url(self):
         """
         Get the authorization URL
@@ -149,53 +129,23 @@ class OAuthDataCookie(DataCookie):
         except KeyError as err:
             raise OAuthError("Incomplete response of OSM API, access_token is missing.", "502 Bad Gateway") from err
 
-    def parse_cookie_step1(self):
-        """Get the three main parts of the cookie: state, key name and signed content.
-
-        Returns:
-            list of string
-        """
-        return self.cookie[self.config.COOKIE_NAME].value.split("|")
-
-    def parse_cookie_step2(self, contents):
-        """
-        Verify the cookie.
+    def parse_cookie_step3(self, token_claims):
+        """Extract data from parsed JWT token claims: expiry
 
         Args:
-            contents : result of parse_cookie_step1()
-
-        Returns:
-            str : encrypted access tokesn (can be None)
+            token_claims (dic5) : the claims (returned by jwt.decode())
 
         Throws:
-            KeyError : key not found
-            nacl.exceptions.BadSignatureError : invalid signature
-        """
-        key_name = contents[1]
-        self._load_read_keys(key_name)
-        signed = contents[2].encode("ascii")
-        access_tokens_encr = self.verify_key.verify(base64.urlsafe_b64decode(signed))
-        return access_tokens_encr
-
-    def parse_cookie_step3(self, access_tokens_encr):
-        """
-        Get decrypted access tokens and validity date of the cookie. This method sets the
-        properties self.access_token, self.access_token_secret and self.valid_until
-
-        Args:
-            access_tokens_encr (str) : result of parse_cookie_step2()
-
-        Throws:
-            OAuthError : decryption has failed
+            OAuthError : if needed data could not be found
         """
         try:
-            parts = self.read_crypto_box.decrypt(access_tokens_encr).decode("ascii").split("|")
-            self.access_token = parts[0]
-            if parts[1] != "oauth2":
-                raise OAuthError("OAuth1 based cookies are not supported any more. Please re-authorize access.", "403 Forbidden") from err
-            self.valid_until = datetime.datetime.strptime(parts[2], "%Y-%m-%dT%H:%M:%S")
-        except Exception as err:
-            raise OAuthError("decryption of tokens failed", "400 Bad Request") from err
+            self.valid_until = datetime.fromtimestamp(token_claims["exp"])
+            if not token_claims.get("is_osm_u", False):
+                return False
+        except OverflowError as err:
+            raise OAuthError("Date overflow error, your C library does not suppoert 64-bit time_t.", "500 Internal Server Error") from err
+        except KeyError as err:
+            raise OAuthError("Expiry missing in JWT", "400 Bad Request") from err
 
     def called_callback_path(self):
         return self.script_name == "/oauth2_callback"
@@ -216,25 +166,23 @@ class OAuthDataCookie(DataCookie):
             return AuthenticationState.NONE
         elif self.cookie is None and is_redirected_from_osm:
             return AuthenticationState.LOGGED_IN
-        elif self.cookie is None:
+        elif self.cookie is None or self.cookie == 'logout':
             return AuthenticationState.SHOW_LANDING_PAGE
         try:
-            contents = self.parse_cookie_step1()
-            if len(contents) < 3 or contents[0] != "login":
-                if is_redirected_from_osm:
-                    return AuthenticationState.LOGGED_IN
-                if landing_page[0] != "true":
-                    return AuthenticationState.SHOW_LANDING_PAGE
-                # landing page has been seen already
-                return AuthenticationState.NONE
-            access_tokens_encr = self.parse_cookie_step2(contents)
-        except KeyError:
-            # if something fails here, they normal authentication-authorization loop should start and
-            # users not treated like not having seen the landing page
+            jwt_claims = jwt.decode(self.cookie, self.config.PUBLIC_KEY, algorithms=[OAuthDataCookie.algorithm])
+        except jwt.exceptions.PyJWKError:
+            # Failed to decode or verify JWT
+            if is_redirected_from_osm:
+                # Likely old cookie but client trying to authenticate again.
+                return AuthenticationState.LOGGED_IN
+            if landing_page[0] != "true":
+                return AuthenticationState.SHOW_LANDING_PAGE
+            # landing page has been seen already
             return AuthenticationState.NONE
         except Exception:
             return AuthenticationState.SIGNATURE_VERIFICATION_FAILED
-        self.parse_cookie_step3(access_tokens_encr)
+        if not self.parse_cookie_step3(jwt_claims):
+            return AuthenticationState.SHOW_LANDING_PAGE
         # If users sends us an old cookie but it is too old and has parameters like being redirected back to our site,
         # treat him like being redirected from OSM back to our site.
         if is_redirected_from_osm and datetime.datetime.utcnow() > self.valid_until:
@@ -311,11 +259,9 @@ class OAuthDataCookie(DataCookie):
         encrypted, signed and handed over to _output_cookie() whose result will
         be returned.
         """
-        nonce = nacl.utils.random(nacl.public.Box.NONCE_SIZE)
-        valid_until = self.valid_until.strftime("%Y-%m-%dT%H:%M:%S")
-        tokens = "{}|oauth2|{}".format(self.access_token, valid_until)
-        access_tokens_encr = self.write_crypto_box.encrypt(tokens.encode("ascii"), nonce)
-        access_tokens_encr_signed = base64.urlsafe_b64encode(self.sign_key.sign(access_tokens_encr)).decode("ascii")
+        payload = {"exp": self.valid_until.timestamp(),
+                   "is_osm_u": True}
+        jwt_encoded = jwt.encode(payload, self.config.PRIVATE_KEY, OAuthDataCookie.algorithm)
         if output_format == "http":
-            return self._output_cookie_http(True, access_tokens_encr_signed)
-        return self._output_cookie_netscape(True, access_tokens_encr_signed)
+            return self._output_cookie_http(True, jwt_encoded)
+        return self._output_cookie_netscape(True, jwt_encoded)

@@ -5,13 +5,13 @@
 * Install Python3 and some dependencies:
 
 ```sh
-sudo apt install python3-cryptography python3-requests python3-requests-oauthlib python3-nacl python3-oauthlib python3-jinja2
+sudo apt install python3-cryptography python3-requests python3-requests-oauthlib python3-jwt python3-oauthlib python3-jinja2 openssl
 ```
 
 * Install and enable `mod_wsgi` (Python 3), `mod_rewrite` and `mod_headers`. On Debian and Ubuntu do
 
 ```sh
-sudo apt install libapache2-mod-wsgi-py3 libapache2-mod-xsendfile
+sudo apt install libapache2-mod-wsgi-py3
 sudo a2enmod wsgi rewrite headers
 ```
 
@@ -21,16 +21,19 @@ sudo a2enmod wsgi rewrite headers
 
 ## Configuration
 
-* Create a key store and the keys by executing the following command. Select any key name you like. You will have to enter the name of the key and the location of the key store in the configuration (see next step).
+Configure it by coping `/srv/osm-internal-auth/sendfile_osm_oauth_protector/config.py.sample` to `/srv/osm-internal-auth/sendfile_osm_oauth_protector/config.py`
+and edit it.
+
+Create a pair of a public and a private key using openssl:
 
 ```sh
-/srv/osm-internal-auth/generate_nacl_keys.py firstCookieKey /var/lib/osm-internal-auth/keys/
+openssl genpkey -algorithm RSA -out privkey.pem -pkeyopt rsa_keygen_bits:4096
+openssl rsa -pubout -in privkey.pem -out pubkey.pem
 ```
 
-* Configure it by coping `/srv/osm-internal-auth/sendfile_osm_oauth_protector/config.py.sample` to `/srv/osm-internal-auth/sendfile_osm_oauth_protector/config.py`
-and editing it.
+Insert the content of `privkey.pem` and `pubkey.pem` in your configuration as multiline strings.
 
-* Configure the virtual host to be protected with an OAuth login. 
+Configure the virtual host to be protected with an OAuth login:
 
 ```apache
 # You must add the location where the repository has been cloned to the Python search path

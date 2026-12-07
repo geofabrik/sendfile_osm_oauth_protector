@@ -4,12 +4,10 @@ import urllib.parse
 import json
 
 from sendfile_osm_oauth_protector.config import Config
-from sendfile_osm_oauth_protector.key_manager import KeyManager
 from sendfile_osm_oauth_protector.oauth_data_cookie import OAuthDataCookie
 from sendfile_osm_oauth_protector.oauth_error import OAuthError
 
 config = Config()
-key_manager = KeyManager(config.KEY_DIR)
 
 
 def respond_error(http_error_message, start_response, message):
@@ -47,7 +45,7 @@ def get_access_token(params, environ, start_response):
     if output_format not in ["http", "netscape"]:
         return respond_error("400 Bad Request", start_response, "Unsupported output format. Valid vaulues: http, netscape")
 
-    oauth_data_cookie = OAuthDataCookie(config, environ, True, key_manager)
+    oauth_data_cookie = OAuthDataCookie(config, environ, True)
     try:
         oauth_data_cookie.get_access_token_from_api()
         if not oauth_data_cookie.check_with_osm_api():

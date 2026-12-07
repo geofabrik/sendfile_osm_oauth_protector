@@ -30,7 +30,7 @@ def find_authenticity_token(response):
         report_error("ERROR: The login form does not contain an authenticity_token.")
 
 
-parser = argparse.ArgumentParser(description="Get a cookie to access service protected by OpenStreetMap OAuth 1.0a and osm-internal-oauth")
+parser = argparse.ArgumentParser(description="Get a cookie to access service protected by OpenStreetMap OAuth 2.0 and osm-internal-oauth")
 parser.add_argument("--insecure", action="store_false", help="Do not check SSL certificates. This is useful for development setups only.")
 parser.add_argument("-l", "--log-level", help="Log level (DEBUG, INFO, WARNING, ERROR, CRITICAL)", default="INFO", type=str)
 parser.add_argument("-o", "--output", default=None, help="write the cookie to the specified file instead to STDOUT", type=argparse.FileType("w+"))

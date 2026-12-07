@@ -24,7 +24,7 @@ class DataCookie:
         """
         return datetime.datetime.utcnow() + datetime.timedelta(hours=delta)
 
-    def _output_cookie(self, logged_in, encrypted_signed_tokens=None):
+    def _output_cookie(self, logged_in, jwt=None):
         """
         Return an instance of http.cookies.SimpleCookie.
 
@@ -33,20 +33,17 @@ class DataCookie:
         Args:
             logged_in (boolean): if the user is logged in (successfully
                                  authenticated)
-            encrypted_signed_tokens (str): encrypted and signed concatenation
-                                           of the access token, access token
-                                           secret and date of the next full
-                                           verification
+            jwt (str): JWT message base64 encoded
 
         Returns:
             http.cookies.SimpleCookie: the cookie
         """
         cookie = SimpleCookie()
         if logged_in:
-            cookie[self.config.COOKIE_NAME] = "login|{}|{}".format(self.config.KEY_NAME, encrypted_signed_tokens)
+            cookie[self.config.COOKIE_NAME] = jwt
             cookie[self.config.COOKIE_NAME]["expires"] = (self._get_expiry_date(self.config.AUTH_TIMEOUT)).strftime(COOKIE_DATE_FORMAT)
         else:
-            cookie[self.config.COOKIE_NAME] = "logout||"
+            cookie[self.config.COOKIE_NAME] = "logout"
             # set expiry in the past to get this cookie delete immediately
             cookie[self.config.COOKIE_NAME]["expires"] = (self._get_expiry_date(-2)).strftime(COOKIE_DATE_FORMAT)
         cookie[self.config.COOKIE_NAME]["httponly"] = True
@@ -55,11 +52,11 @@ class DataCookie:
             cookie[self.config.COOKIE_NAME]["secure"] = True
         return cookie
 
-    def _output_cookie_http(self, logged_in, encrypted_signed_tokens=None):
-        return self._output_cookie(logged_in, encrypted_signed_tokens)[self.config.COOKIE_NAME].OutputString()
+    def _output_cookie_http(self, logged_in, jwt=None):
+        return self._output_cookie(logged_in, jwt)[self.config.COOKIE_NAME].OutputString()
 
-    def _output_cookie_netscape(self, logged_in, encrypted_signed_tokens=None):
-        c = self._output_cookie(logged_in, encrypted_signed_tokens)
+    def _output_cookie_netscape(self, logged_in, jwt=None):
+        c = self._output_cookie(logged_in, jwt)
         values = [self.config.HOSTNAME, "TRUE", c[self.config.COOKIE_NAME]["path"], str(c[self.config.COOKIE_NAME]["secure"]).upper()]
         exp = str(int(datetime.datetime.strptime(c[self.config.COOKIE_NAME]["expires"], COOKIE_DATE_FORMAT).timestamp()))
         val = c[self.config.COOKIE_NAME].value
