@@ -139,13 +139,14 @@ class OAuthDataCookie(DataCookie):
             OAuthError : if needed data could not be found
         """
         try:
-            self.valid_until = datetime.fromtimestamp(token_claims["exp"])
+            self.valid_until = datetime.datetime.fromtimestamp(token_claims["exp"])
             if not token_claims.get("is_osm_u", False):
                 return False
         except OverflowError as err:
             raise OAuthError("Date overflow error, your C library does not suppoert 64-bit time_t.", "500 Internal Server Error") from err
         except KeyError as err:
             raise OAuthError("Expiry missing in JWT", "400 Bad Request") from err
+        return True
 
     def called_callback_path(self):
         return self.script_name == "/oauth2_callback"
@@ -169,7 +170,7 @@ class OAuthDataCookie(DataCookie):
         elif self.cookie is None or self.cookie == 'logout':
             return AuthenticationState.SHOW_LANDING_PAGE
         try:
-            jwt_claims = jwt.decode(self.cookie, self.config.PUBLIC_KEY, algorithms=[OAuthDataCookie.algorithm])
+            jwt_claims = jwt.decode(self.cookie[self.config.COOKIE_NAME].value, self.config.PUBLIC_KEY, algorithms=[OAuthDataCookie.algorithm])
         except jwt.exceptions.PyJWKError:
             # Failed to decode or verify JWT
             if is_redirected_from_osm:
