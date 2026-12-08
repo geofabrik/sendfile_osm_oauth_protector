@@ -5,7 +5,7 @@
 * Install Python3 and some dependencies:
 
 ```sh
-sudo apt install python3-cryptography python3-requests python3-requests-oauthlib python3-jwt python3-oauthlib python3-jinja2 openssl
+sudo apt install python3-cryptography python3-requests python3-requests-oauthlib python3-jwt python3-oauthlib python3-jinja2
 ```
 
 * Install and enable `mod_wsgi` (Python 3), `mod_rewrite` and `mod_headers`. On Debian and Ubuntu do
@@ -23,15 +23,6 @@ sudo a2enmod wsgi rewrite headers
 
 Configure it by coping `/srv/osm-internal-auth/sendfile_osm_oauth_protector/config.py.sample` to `/srv/osm-internal-auth/sendfile_osm_oauth_protector/config.py`
 and edit it.
-
-Create a pair of a public and a private key using openssl:
-
-```sh
-openssl genpkey -algorithm RSA -out privkey.pem -pkeyopt rsa_keygen_bits:4096
-openssl rsa -pubout -in privkey.pem -out pubkey.pem
-```
-
-Insert the content of `privkey.pem` and `pubkey.pem` in your configuration as multiline strings.
 
 Configure the virtual host to be protected with an OAuth login:
 

@@ -12,8 +12,8 @@ In the claim set, following information is stored:
 * `exp` (number): expiry timestamp of the cookie in seconds since epoch
 * `is_osm_u` (boolean): if the user was authenticated
 
-The JSON Web Tokens are signed using a public-private key pair.  The tokens are
-not encrypted because it contains no secrets.  The OAuth2 access token is not
+The JSON Web Tokens are signed HMAC-SHA384. The tokens are
+not encrypted because it contains no secrets. The OAuth2 access token is not
 stored in the token (it is stored nowhere) because all clients are forced to
 reauthenticate after expiry of their token (defaults to 48 hours) in order to
 make sharing or stealing token less attractive.

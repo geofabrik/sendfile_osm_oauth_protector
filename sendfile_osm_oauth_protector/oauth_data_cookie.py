@@ -12,7 +12,7 @@ from sendfile_osm_oauth_protector.oauth_error import OAuthError
 
 class OAuthDataCookie(DataCookie):
     user_agent = "sendfile_osm_oauth_protector"
-    algorithm = 'RS512'
+    algorithm = 'HS384'
 
     def __init__(self, config, environ, cookie_api=False):
         """
@@ -170,7 +170,7 @@ class OAuthDataCookie(DataCookie):
         elif self.cookie is None or self.cookie == 'logout':
             return AuthenticationState.SHOW_LANDING_PAGE
         try:
-            jwt_claims = jwt.decode(self.cookie[self.config.COOKIE_NAME].value, self.config.PUBLIC_KEY, algorithms=[OAuthDataCookie.algorithm])
+            jwt_claims = jwt.decode(self.cookie[self.config.COOKIE_NAME].value, self.config.KEY, algorithms=[OAuthDataCookie.algorithm])
         except jwt.exceptions.PyJWKError:
             # Failed to decode or verify JWT
             if is_redirected_from_osm:
@@ -262,7 +262,7 @@ class OAuthDataCookie(DataCookie):
         """
         payload = {"exp": self.valid_until.timestamp(),
                    "is_osm_u": True}
-        jwt_encoded = jwt.encode(payload, self.config.PRIVATE_KEY, OAuthDataCookie.algorithm)
+        jwt_encoded = jwt.encode(payload, self.config.KEY, OAuthDataCookie.algorithm)
         if output_format == "http":
             return self._output_cookie_http(True, jwt_encoded)
         return self._output_cookie_netscape(True, jwt_encoded)
