@@ -39,28 +39,30 @@ class DataCookie:
             http.cookies.SimpleCookie: the cookie
         """
         cookie = SimpleCookie()
+        cookie_name = self.config.cookies["name"]
         if logged_in:
-            cookie[self.config.COOKIE_NAME] = jwt
-            cookie[self.config.COOKIE_NAME]["expires"] = (self._get_expiry_date(self.config.AUTH_TIMEOUT)).strftime(COOKIE_DATE_FORMAT)
+            cookie[cookie_name] = jwt
+            cookie[cookie_name]["expires"] = (self._get_expiry_date(self.config.cookies["expiry"])).strftime(COOKIE_DATE_FORMAT)
         else:
-            cookie[self.config.COOKIE_NAME] = "logout"
+            cookie[cookie_name] = "logout"
             # set expiry in the past to get this cookie delete immediately
-            cookie[self.config.COOKIE_NAME]["expires"] = (self._get_expiry_date(-2)).strftime(COOKIE_DATE_FORMAT)
-        cookie[self.config.COOKIE_NAME]["httponly"] = True
-        cookie[self.config.COOKIE_NAME]["path"] = "/"
-        if self.config.COOKIE_SECURE:
-            cookie[self.config.COOKIE_NAME]["secure"] = True
+            cookie[cookie_name]["expires"] = (self._get_expiry_date(-2)).strftime(COOKIE_DATE_FORMAT)
+        cookie[cookie_name]["httponly"] = True
+        cookie[cookie_name]["path"] = "/"
+        if self.config.cookies["secure"]:
+            cookie[cookie_name]["secure"] = True
         return cookie
 
     def _output_cookie_http(self, logged_in, jwt=None):
-        return self._output_cookie(logged_in, jwt)[self.config.COOKIE_NAME].OutputString()
+        return self._output_cookie(logged_in, jwt)[self.config.cookies["name"]].OutputString()
 
     def _output_cookie_netscape(self, logged_in, jwt=None):
+        cookie_name = self.config.cookies["name"]
         c = self._output_cookie(logged_in, jwt)
-        values = [self.config.HOSTNAME, "TRUE", c[self.config.COOKIE_NAME]["path"], str(c[self.config.COOKIE_NAME]["secure"]).upper()]
-        exp = str(int(datetime.datetime.strptime(c[self.config.COOKIE_NAME]["expires"], COOKIE_DATE_FORMAT).timestamp()))
-        val = c[self.config.COOKIE_NAME].value
-        values.extend([exp, self.config.COOKIE_NAME, val])
+        values = [self.config.cookies["domain"], "TRUE", c[cookie_name]["path"], str(c[cookie_name]["secure"]).upper()]
+        exp = str(int(datetime.datetime.strptime(c[cookie_name]["expires"], COOKIE_DATE_FORMAT).timestamp()))
+        val = c[cookie_name].value
+        values.extend([exp, cookie_name, val])
         net_str = "# Netscape HTTP Cookie File\n"
         net_str += "." + "\t".join(values)
         return net_str
@@ -87,5 +89,5 @@ class DataCookie:
         self.cookie = None
         if "HTTP_COOKIE" in environ:
             cookie = SimpleCookie(environ["HTTP_COOKIE"])
-            if self.config.COOKIE_NAME in cookie:
+            if self.config.cookies["name"] in cookie:
                 self.cookie = cookie

@@ -16,13 +16,28 @@ sudo a2enmod wsgi rewrite headers
 ```
 
 * Clone this repository to `/srv/osm-internal-auth/`
-* Copy the sample configuration from `/srv/osm-internal-auth/sendfile_osm_oauth_protector/config.py.sample` to `/srv/osm-internal-auth/sendfile_osm_oauth_protector/config.py`
 
 
 ## Configuration
 
-Configure it by coping `/srv/osm-internal-auth/sendfile_osm_oauth_protector/config.py.sample` to `/srv/osm-internal-auth/sendfile_osm_oauth_protector/config.py`
+Configure it by coping `/srv/osm-internal-auth/config-example.toml` to `/srv/osm-internal-auth/config.toml`
 and edit it.
+
+Create a random string of at least 64 characters as private key for HMAC. It will be used to
+sign the JSON Web Tokens in the cookies. This key needs to be stored in the configuration:
+
+```toml
+[cookies]
+key = "secret-key-4-*we7g4&(H3l$p&&secret-key-4"we7g4&(H3l$-secret-4-PHV"
+```
+
+Because your configuration file contains a secret, it should be accessible to the system user running the WSGI application. This is the Apache user (either `httpd` or `www-data`) if you don't use mod_wsgi in daemon mode. If you use mod_wsgi as it is recommend by this guide, the configuration should be accessible by that user only. Create that user and grant it read access on this file:
+
+```sh
+useradd -U -r osmauth
+chown root:osmauth /srv/osm-internal-auth/config.toml
+chmod 640 /srv/osm-internal-auth/config.toml
+```
 
 Configure the virtual host to be protected with an OAuth login:
 
@@ -30,26 +45,14 @@ Configure the virtual host to be protected with an OAuth login:
 # You must add the location where the repository has been cloned to the Python search path
 WSGIPythonPath /srv/osm-internal-auth/
 
-# use `<VirtualHost *:443` for SSL
+# use `<VirtualHost *:443>` for SSL
 <VirtualHost *:80>
     ServerName protected.example.com
 
     ServerAdmin webmaster@localhost
     DocumentRoot /var/www/protected_website/
 
-    # PyNaCl < 1.1.0 does not support multithreading and will throw
-    # CryptoError("Could not initialize sodium") if the C function
-    # sodium_init() is returns 1 because it has been called already.
-    # That's why we configure two separate daemon processes, one for
-    # all WSGI scripts which don't require PyNaCl, one for the other ones.
-    WSGIDaemonProcess no_nacl python-path=/srv/osm-internal-auth/
-    # You can increase processes but threads must be 1.
-    WSGIDaemonProcess with_nacl processes=3 threads=1 python-path=/srv/osm-internal-auth/
-
-    # You can replace the two WSGIDaemonProcess directives by one directive if
-    # you have PyNaCl >= 1.1.0 and use multithreading instead of
-    # multiprocessing:
-    WSGIDaemonProcess processes=1 threads=3
+    WSGIDaemonProcess processes=1 threads=3 python-path=/srv/osm-internal-auth/ user=osmauth
 
     # location of the Python script with the WSGI entry points
     WSGIScriptAlias /logout/ /srv/osm-internal-auth/logout.py
@@ -59,28 +62,8 @@ WSGIPythonPath /srv/osm-internal-auth/
     WSGIScriptAlias /oauth2_callback /srv/osm-internal-auth/check_access.py
     WSGIScriptAlias / /srv/osm-internal-auth/check_access.py
 
-    # The following WSGIProcessGroup directives are only necessary with PyNaCl < 1.1.0:
-    <Location /show_cookie>
-        WSGIProcessGroup no_nacl
-    </Location>
-    <Location /get_cookie>
-        WSGIProcessGroup with_nacl
-    </Location>
-    <Location /logout>
-        WSGIProcessGroup no_nacl
-    </Location>
-    <Location /cookie_status>
-        WSGIProcessGroup with_nacl
-    </Location>
-    <Location /oauth2_callback>
-        WSGIProcessGroup with_nacl
-    </Location>
-    <Location />
-        WSGIProcessGroup with_nacl
-    </Location>
     WSGIApplicationGroup %{GLOBAL}
 
-    # All following directives are always required (your PyNaCl version does not matter):
     <Directory /srv/osm-internal-auth/>
             Require all granted
     </Directory>
@@ -125,7 +108,7 @@ The form will ask you for the following informations:
 * Confidential application: yes
 * Permissions: check "Sign in using OpenStreetMap (openid)"
 
-The form will return a client ID and a client secret. Save them in the configuration at `/srv/osm-internal-auth/sendfile_osm_oauth_protector/config.py`.
+The form will return a client ID and a client secret. Save them in the configuration at `/srv/osm-internal-auth/config.toml`.
 
 Restart Apache using `sudo systemctl restart apache2`
 

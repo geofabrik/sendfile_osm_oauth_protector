@@ -29,16 +29,16 @@ class OAuthDataCookie(DataCookie):
         self.path_info = environ["PATH_INFO"]
         self.script_name = environ["SCRIPT_NAME"]
         self.access_token = ""
-        self.valid_until = datetime.datetime.utcnow() - datetime.timedelta(hours=config.AUTH_TIMEOUT)
+        self.valid_until = datetime.datetime.utcnow() - datetime.timedelta(hours=config.cookies["expiry"])
 
     def get_oauth_session(self, path=None, state=None):
-        redirect_uri = self.config.CALLBACK
+        redirect_uri = self.config.oauth2["callback"]
         if self.cookie_api:
-            redirect_uri = "{}?action=get_access_token_cookie".format(self.config.COOKIE_API)
+            redirect_uri = "{}?action=get_access_token_cookie".format(self.config.cookies["cookie_api"])
         if path:
             query_str_appendix = "path={}".format(urllib.parse.quote(path))
             redirect_uri = "{}?{}".format(redirect_uri, query_str_appendix)
-        return OAuth2Session(self.config.CLIENT_ID, redirect_uri=redirect_uri, scope=["openid"], state=state)
+        return OAuth2Session(self.config.oauth2["client_id"], redirect_uri=redirect_uri, scope=["openid"], state=state)
 
     def reconstruct_url(environ, with_query_string=False, append_to_query_string=None, skip_keys=[]):
         """
@@ -98,7 +98,7 @@ class OAuthDataCookie(DataCookie):
         """
         # add path to query_string of the redirect URI because the list of paths we protect is very long.
         oauth = self.get_oauth_session(self.environ["PATH_INFO"])
-        authorization_url, state = oauth.authorization_url(self.config.AUTHORIZATION_URL)
+        authorization_url, state = oauth.authorization_url(self.config.oauth2["authorization_url"])
         return authorization_url
 
     def get_access_token_from_api(self):
@@ -121,7 +121,7 @@ class OAuthDataCookie(DataCookie):
         try:
             oauth = self.get_oauth_session(path, state)
             request_uri = wsgiref.util.request_uri(self.environ)
-            token = oauth.fetch_token(self.config.TOKEN_URL, authorization_response=request_uri, client_secret=self.config.CLIENT_SECRET)
+            token = oauth.fetch_token(self.config.oauth2["token_url"], authorization_response=request_uri, client_secret=self.config.oauth2["client_secret"])
         except Exception as err:
             raise OAuthError("Authentication Failure: Failed to fetch access token from OSM API", "424 Failed Dependency") from err
         try:
@@ -162,7 +162,9 @@ class OAuthDataCookie(DataCookie):
         is_redirected_from_osm = False
         if (ITERATION2_KEYS & set(iter(self.query_params))) == set(ITERATION2_KEYS):
             is_redirected_from_osm = self.called_callback_path()
-        landing_page = self.query_params.get(self.config.LANDING_PAGE_URL_PARAM, ["false"])
+        # If the landing_page query string parameter was set, the client comes from the
+        # landing page where they were informed about the terms of use for this service.
+        landing_page = self.query_params.get(self.config.oauth2["landing_page_url_param"], ["false"])
         if self.cookie is None and landing_page[0] == "true":
             return AuthenticationState.NONE
         elif self.cookie is None and is_redirected_from_osm:
@@ -170,7 +172,7 @@ class OAuthDataCookie(DataCookie):
         elif self.cookie is None or self.cookie == 'logout':
             return AuthenticationState.SHOW_LANDING_PAGE
         try:
-            jwt_claims = jwt.decode(self.cookie[self.config.COOKIE_NAME].value, self.config.KEY, algorithms=[OAuthDataCookie.algorithm])
+            jwt_claims = jwt.decode(self.cookie[self.config.cookies["name"]].value, self.config.cookies["key"], algorithms=[OAuthDataCookie.algorithm])
         except jwt.exceptions.PyJWKError:
             # Failed to decode or verify JWT
             if is_redirected_from_osm:
@@ -205,7 +207,7 @@ class OAuthDataCookie(DataCookie):
         """
         if not self._check_with_osm_api():
             return False
-        self.valid_until = datetime.datetime.utcnow() + datetime.timedelta(hours=self.config.AUTH_TIMEOUT)
+        self.valid_until = datetime.datetime.utcnow() + datetime.timedelta(hours=self.config.cookies["expiry"])
         return True
 
     def _check_with_osm_api(self):
@@ -242,10 +244,10 @@ class OAuthDataCookie(DataCookie):
         Raises:
             ConnectionError: if network connection fails
         """
-        url = "{}{}".format(self.config.API_URL_BASE, path)
+        url = "{}{}".format(self.config.oauth2["api_url_base"], path)
         headers = {
             "Authorization": "Bearer {}".format(self.access_token),
-            "User-Agent": "{} @ {}".format(OAuthDataCookie.user_agent, self.config.HOSTNAME),
+            "User-Agent": "{} @ {}".format(OAuthDataCookie.user_agent, self.config.cookies["domain"]),
         }
         return requests.get(url=url, headers=headers)
 
@@ -262,7 +264,7 @@ class OAuthDataCookie(DataCookie):
         """
         payload = {"exp": self.valid_until.timestamp(),
                    "is_osm_u": True}
-        jwt_encoded = jwt.encode(payload, self.config.KEY, OAuthDataCookie.algorithm)
+        jwt_encoded = jwt.encode(payload, self.config.cookies["key"], OAuthDataCookie.algorithm)
         if output_format == "http":
             return self._output_cookie_http(True, jwt_encoded)
         return self._output_cookie_netscape(True, jwt_encoded)

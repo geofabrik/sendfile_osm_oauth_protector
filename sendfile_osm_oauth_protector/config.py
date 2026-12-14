@@ -1,0 +1,74 @@
+import os
+import pathlib
+import tomllib
+
+
+class Config:
+    def load(path=None):
+        config_path = None
+        if path is not None:
+            config_path = pathlib.Path(path)
+        else:
+            config_path = pathlib.Path(os.path.realpath(__file__)).parent / ".." / "config.toml"
+        if not config_path.exists():
+            raise Exception("Cannot find configuration at {}\n".format(config_path))
+        with open(config_path, "rb") as configfile:
+            data = tomllib.load(configfile)
+        return Config(data)
+
+    def __init__(self, d):
+        # Detect mod_wsgi
+        self.mod_wsgi_daemon = False
+        try:
+            import mod_wsgi
+            try:
+                v = mod_wsgi.version
+                self.mod_wsgi_daemon = (mod_wsgi.process_group != "")
+            except AttributeError:
+                pass
+        except (ImportError, ModuleNotFoundError):
+            pass
+        self.webcontent = {
+            "document_root": None,
+            "index_listing": False,
+        }
+        if self.mod_wsgi_daemon:
+            self.webcontent["private_prefix"] = None
+        else:
+            self.webcontent["index_pages"] = None
+        self.mime_types = {
+        }
+        self.oauth2 = {
+            "authorization_url": None,
+            "token_url": None,
+            "api_url_base": None,
+            "callback": None,
+            "client_id": None,
+            "client_secret": None,
+        }
+        self.cookies = {
+            "key": None,
+            "name": None,
+            "secure": True,
+            "domain": None,
+            "expiry": 48,
+            "cookie_api": None,
+        }
+        self.templates = {
+            "templates_path": None,
+            "landing_page": "landing_page.tmpl",
+            "index_listing": "index.tmpl",
+        }
+        self.landing_page_template = {}
+        keys = ["webcontent", "mime_types", "oauth2", "cookies", "templates", "landing_page_template"]
+        for group_name in keys:
+            obj = getattr(self, group_name)
+            dd = d[group_name]
+            for k, v in dd.items():
+                obj[k] = v
+            # Check that all mandatory values are set
+            for k, v in obj.items():
+                if v is None:
+                    raise Exception("Mandatory config setting {}.{} is unset.\n".format(group_name, k))
+        if len(self.mime_types) == 0 and not self.mod_wsgi_daemon:
+            raise Exception("Mime type configuration is missing. Please populate mime_type section of config.ini.\n")

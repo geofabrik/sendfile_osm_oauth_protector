@@ -7,7 +7,7 @@ from sendfile_osm_oauth_protector.oauth_data_cookie import OAuthDataCookie
 from sendfile_osm_oauth_protector.authentication_state import AuthenticationState
 from sendfile_osm_oauth_protector.oauth_error import OAuthError
 
-config = Config()
+config = Config.load()
 
 
 def build_json(code, message, description, expires=None):

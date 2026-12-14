@@ -4,7 +4,7 @@ from sendfile_osm_oauth_protector.config import Config
 from sendfile_osm_oauth_protector.data_cookie import DataCookie
 
 
-config = Config()
+config = Config.load()
 
 
 def application(environ, start_response):

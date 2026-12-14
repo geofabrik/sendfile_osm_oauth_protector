@@ -14,23 +14,9 @@ from sendfile_osm_oauth_protector.config import Config
 from sendfile_osm_oauth_protector.oauth_error import OAuthError
 from sendfile_osm_oauth_protector.internal_error import InternalError
 
-# Detect mod_wsgi
-mod_wsgi_daemon = False
-try:
-    import mod_wsgi
-    try:
-        v = mod_wsgi.version
-        mod_wsgi_daemon = (mod_wsgi.process_group != "")
-    except AttributeError:
-        pass
-    # Put code here which should only run when mod_wsgi is being used.
-except (ImportError, ModuleNotFoundError):
-    pass
-
-
-config = Config()
+config = Config.load()
 jinja2_version = jinja2.__version__.split(".")
-env = jinja2.Environment(loader=jinja2.FileSystemLoader(searchpath=config.TEMPLATES_PATH),
+env = jinja2.Environment(loader=jinja2.FileSystemLoader(searchpath=config.templates["templates_path"]),
                          trim_blocks=True,
                          autoescape=True
                          )
@@ -48,7 +34,7 @@ def look_for_index_file(search_directory):
 
     Raises:
     """
-    for filename in config.INDEX_PAGES:
+    for filename in config.webcontent["index_pages"]:
         filepath = os.path.join(search_directory, filename)
         if os.path.isfile(filepath):
             return filepath
@@ -63,7 +49,7 @@ def handle_directory_without_trailing_slash(start_response, path):
 
 
 def index_listing(path_on_disk, path, start_response):
-    template = env.get_template(config.INDEX_LISTING_TEMPLATE)
+    template = env.get_template(config.templates["index_listing"])
     files = os.listdir(path_on_disk)
     files = [ f for f in files if not f.startswith('.') ]
     is_dir = [ os.path.isdir(os.path.join(path_on_disk, f)) for f in files ]
@@ -99,14 +85,14 @@ def grant_access(environ, oauth_cookie, start_response, path):
     """
     status = "200 OK"
     # if path is empty (i.e. directory requested), return index.html or whatever is defined in
-    # config.INDEX_PAGES
+    # config.templates.index_pages
     response_headers = [("Set-Cookie", oauth_cookie.output())]
-    if mod_wsgi_daemon:
-        location = config.PRIVATE_PREFIX + path
+    if config.mod_wsgi_daemon:
+        location = config.webcontent["private_prefix"] + path
         response_headers.append(("Location", location))
         start_response(status, response_headers)
         return []
-    document_root = config.DOCUMENT_ROOT
+    document_root = config.webcontent["document_root"]
     if document_root.endswith("/"):
         document_root = document_root[:-1]
     path_on_disk = ""
@@ -123,7 +109,7 @@ def grant_access(environ, oauth_cookie, start_response, path):
             return respond_error("404 Not Found", start_response,
                                  "The requested resource could not be found or is not accessible.",
                                  response_headers)
-        if index_file_path is None and config.INDEX_LISTING:
+        if index_file_path is None and config.webcontent["index_listing"]:
             return index_listing(path_on_disk, path, start_response)
         elif index_file_path is None:
             return respond_error("404 Not Found", start_response,
@@ -156,7 +142,7 @@ def grant_access(environ, oauth_cookie, start_response, path):
     # set Content-type
     mime_type = mimetypes.guess_type(path_on_disk, False)
     if not mime_type[0]:
-        mime_type = [config.MIME_TYPES.get(os.path.splitext(path_on_disk)[1], "application/octet-stream"), None]
+        mime_type = [config.mime_types.get(os.path.splitext(path_on_disk)[1], "application/octet-stream"), None]
     response_headers.append(("Content-type", mime_type[0]))
     start_response(status, response_headers)
     if "wsgi.file_wrapper" in environ:
@@ -165,10 +151,14 @@ def grant_access(environ, oauth_cookie, start_response, path):
 
 
 def show_landing_page(environ, start_response, path):
-    template = env.get_template(config.LANDING_PAGE_TMPL)
-    url = OAuthDataCookie.reconstruct_url(environ, True, "landing_page=true", [config.LANDING_PAGE_URL_PARAM])
-    public_url = "https://{}{}".format(config.PUBLIC_HOST, path)
-    site = template.render(link_url=url, public_url=public_url).encode("utf-8")
+    template = env.get_template(config.templates["landing_page"])
+    params = config.landing_page_template
+    url = OAuthDataCookie.reconstruct_url(environ, True, "landing_page=true", [config.oauth2["landing_page_url_param"]])
+    try:
+        site = template.render(link_url=url, params=params, path=path).encode("utf-8")
+    except jinja2.exceptions.TemplateError as err:
+        sys.stderr.write("Exception: {}\n".format(err))
+        return respond_error("500 Internal Server Error", start_response, "Failed to render template")
     status = "403 Forbidden"
     response_headers = [("Content-type", "text/html"),
                         ("Content-length", str(len(site)))]

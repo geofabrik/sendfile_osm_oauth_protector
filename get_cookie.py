@@ -7,7 +7,7 @@ from sendfile_osm_oauth_protector.config import Config
 from sendfile_osm_oauth_protector.oauth_data_cookie import OAuthDataCookie
 from sendfile_osm_oauth_protector.oauth_error import OAuthError
 
-config = Config()
+config = Config.load()
 
 
 def respond_error(http_error_message, start_response, message):
