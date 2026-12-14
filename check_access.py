@@ -151,7 +151,11 @@ def grant_access(environ, oauth_cookie, start_response, path):
 
 
 def show_landing_page(environ, start_response, path):
-    template = env.get_template(config.templates["landing_page"])
+    try:
+        template = env.get_template(config.templates["landing_page"])
+    except jinja2.exceptions.TemplateNotFound as err:
+        sys.stderr.write("Exception: Failed to find template {} at {}\n".format(err.name, config.templates["templates_path"]))
+        return respond_error("500 Internal Server Error", start_response, "Failed to find template")
     params = config.landing_page_template
     url = OAuthDataCookie.reconstruct_url(environ, True, "landing_page=true", [config.oauth2["landing_page_url_param"]])
     try:
