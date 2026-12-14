@@ -4,12 +4,18 @@ import tomllib
 
 
 class Config:
+    def path_relative_to_script(path):
+        """Return an absolute path based on a path relative to the executing
+        Python script file.
+        """
+        return pathlib.Path(os.path.realpath(__file__)).parent / path
+
     def load(path=None):
         config_path = None
         if path is not None:
             config_path = pathlib.Path(path)
         else:
-            config_path = pathlib.Path(os.path.realpath(__file__)).parent / ".." / "config.toml"
+            config_path = Config.path_relative_to_script(pathlib.Path(os.path.join("..", "config.toml")))
         if not config_path.exists():
             raise Exception("Cannot find configuration at {}\n".format(config_path))
         with open(config_path, "rb") as configfile:
@@ -72,3 +78,7 @@ class Config:
                     raise Exception("Mandatory config setting {}.{} is unset.\n".format(group_name, k))
         if len(self.mime_types) == 0 and not self.mod_wsgi_daemon:
             raise Exception("Mime type configuration is missing. Please populate mime_type section of config.ini.\n")
+        # If templates path is not absolute, we have to make it.
+        templates_path = pathlib.Path(self.templates["templates_path"])
+        if not templates_path.is_absolute():
+            self.templates["templates_path"] = Config.path_relative_to_script(pathlib.Path(os.path.join("..", templates_path)))
