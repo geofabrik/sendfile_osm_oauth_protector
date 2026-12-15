@@ -6,6 +6,7 @@ import json
 from sendfile_osm_oauth_protector.config import Config
 from sendfile_osm_oauth_protector.oauth_data_cookie import OAuthDataCookie
 from sendfile_osm_oauth_protector.oauth_error import OAuthError
+from sendfile_osm_oauth_protector.token_format import TokenFormat
 
 config = Config.load()
 
@@ -41,9 +42,10 @@ def get_access_token(params, environ, start_response):
     # parse query string data
     if len(params) == 0:
         return respond_error("400 Bad Request", start_response, "Query string is missing.")
-    output_format = params.get("format", ["http"])[0]
-    if output_format not in ["http", "netscape"]:
-        return respond_error("400 Bad Request", start_response, "Unsupported output format. Valid vaulues: http, netscape")
+    try:
+        output_format = TokenFormat(params.get("format", ["http"])[0])
+    except ValueError as e:
+        return respond_error("400 Bad Request", start_response, "Unsupported output format. {}. Valid values: {}".format(e, ", ".join([f.value for f in TokenFormat])))
 
     oauth_data_cookie = OAuthDataCookie(config, environ, True)
     try:

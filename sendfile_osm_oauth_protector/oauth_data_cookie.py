@@ -8,6 +8,7 @@ import wsgiref.util
 from sendfile_osm_oauth_protector.data_cookie import DataCookie
 from sendfile_osm_oauth_protector.authentication_state import AuthenticationState
 from sendfile_osm_oauth_protector.oauth_error import OAuthError
+from sendfile_osm_oauth_protector.token_format import TokenFormat
 
 
 class OAuthDataCookie(DataCookie):
@@ -22,8 +23,8 @@ class OAuthDataCookie(DataCookie):
             cookie_api (boolean): whether called from check_access.py or as part of the Cookie REST API
         """
         super(OAuthDataCookie, self).__init__(config)
-        self.read_cookie(environ)
         self.query_params = urllib.parse.parse_qs(environ["QUERY_STRING"])
+        self.read_cookie(environ, self.query_params)
         self.environ = environ
         self.cookie_api = cookie_api
         self.path_info = environ["PATH_INFO"]
@@ -251,7 +252,7 @@ class OAuthDataCookie(DataCookie):
         }
         return requests.get(url=url, headers=headers)
 
-    def output(self, output_format="http"):
+    def output(self, output_format=TokenFormat.HTTP):
         """
         Return an instance of http.cookies.SimpleCookie.
 
@@ -265,6 +266,8 @@ class OAuthDataCookie(DataCookie):
         payload = {"exp": self.valid_until.timestamp(),
                    "is_osm_u": True}
         jwt_encoded = jwt.encode(payload, self.config.cookies["key"], OAuthDataCookie.algorithm)
-        if output_format == "http":
+        if output_format == TokenFormat.HTTP:
             return self._output_cookie_http(True, jwt_encoded)
-        return self._output_cookie_netscape(True, jwt_encoded)
+        elif output_format == TokenFormat.NETSCAPE:
+            return self._output_cookie_http(True, jwt_encoded)
+        return self._output_query_string(True, jwt_encoded)

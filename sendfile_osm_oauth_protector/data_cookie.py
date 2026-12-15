@@ -1,4 +1,5 @@
 import datetime
+import urllib.parse
 from http.cookies import SimpleCookie
 
 COOKIE_DATE_FORMAT = "%a, %d %b %Y %H:%M:%S GMT"
@@ -53,6 +54,14 @@ class DataCookie:
             cookie[cookie_name]["secure"] = True
         return cookie
 
+    def _output_query_string(self, logged_in, jwt=None):
+        """Return the JSON Web Token as a query string parameter.
+        """
+        if logged_in:
+            return urllib.parse.urlencode({"jwt": jwt})
+        else:
+            return urllib.parse.urlencode({"jwt": "logout"})
+
     def _output_cookie_http(self, logged_in, jwt=None):
         return self._output_cookie(logged_in, jwt)[self.config.cookies["name"]].OutputString()
 
@@ -76,18 +85,26 @@ class DataCookie:
         """
         return self._output_cookie_http(False)
 
-    def read_cookie(self, environ):
+    def read_cookie(self, environ, query_params):
         """
         Read cookies from the enviroment variables.
+        If no cookie is provided, fall back on 'jwt' query string parameter.
 
         Args:
             environ (Dictionary): contains CGI environment variables (see PEP 0333)
+            query_params (Dictionary): query string parameters as returned by urllib.parse.parse_qs
 
         Returns:
             http.cookies.SimpleCookie: successfully read cookie, None otherwise
         """
         self.cookie = None
+        cookie_name = self.config.cookies["name"]
         if "HTTP_COOKIE" in environ:
             cookie = SimpleCookie(environ["HTTP_COOKIE"])
-            if self.config.cookies["name"] in cookie:
+            if cookie_name in cookie:
                 self.cookie = cookie
+        elif "jwt" in query_params:
+            jwt = query_params.get("jwt", [None])[0]
+            if jwt:
+                self.cookie = SimpleCookie()
+                self.cookie[cookie_name] = jwt

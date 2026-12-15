@@ -20,7 +20,8 @@ POST request to
 `https://PROTECTED_WEBSITE/get_cookie?action=get_access_token_cookie&format=http` to
 retrieve the cookie to be used. The parameter `format` determines the output
 format. Possible values are `http` for the value of the HTTP `Set-Cookie`
-header or `netscape` for the content of a Netscape cookie jar file.
+header, `netscape` for the content of a Netscape cookie jar file, or
+`query-string` for a HTTP query string parameter.
 
 Your OpenStreetMap username and password has to be saved in plain text on the
 machine which runs this program!
@@ -50,11 +51,14 @@ include in your command line invokation:
 
 ## Which changes are necessary to your existing toolchain? How do I call Wget or Curl?
 
-* You must provide a valid cookie for each request.
+* You must provide a valid cookie for each request or you have to append the retrieved
+  access token as parameter `?jwt=<your_token>` to all your requests.
 * You can check if your cookie is valid using the
   [cookie status API](cookie_status_api.md).  If this API tells you that your
   cookie expired, you have to re-run this program to retrieve a new one and try
   your request again.
+
+If you prefer to sumit your token using a cookie:
 
 If you use *wget* to download files, add `--load-cookies /path/to/cookie_file` to your invokation of wget.
 

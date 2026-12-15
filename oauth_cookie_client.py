@@ -8,6 +8,7 @@ import requests
 import sys
 import urllib.parse
 from getpass import getpass
+from sendfile_osm_oauth_protector.token_format import TokenFormat
 
 CUSTOM_HEADER = {"user-agent": "oauth_cookie_client.py"}
 
@@ -38,8 +39,17 @@ parser.add_argument("-u", "--user", default=None, help="user name", type=str)
 parser.add_argument("-p", "--password", default=None, help="Password, leave empty to force input from STDIN.", type=str)
 parser.add_argument("-s", "--settings", default=None, help="JSON file containing parameters", type=argparse.FileType("r"))
 parser.add_argument("-c", "--consumer-url", default=None, help="URL of the OAuth cookie generation API of the provider who provides you OAuth protected access to their ressources", type=str)
-parser.add_argument("-f", "--format", default="http", help="Output format: 'http' for the value of the HTTP 'Cookie' header or 'netscape' for a Netscape-like cookie jar file", type=str, choices=["http", "netscape"])
-parser.add_argument("--osm-host", default="https://www.openstreetmap.org/", help="hostname of the OSM API/website to use (e.g. 'www.openstreetmap.org' or 'master.apis.dev.openstreetmap.org')", type=str)
+parser.add_argument("-f", "--format",
+                    default=TokenFormat.HTTP,
+                    help="Output format (default: %(default)s): '{}' for the value of the HTTP 'Cookie' header, '{}' for a Netscape-like cookie jar file, or '{}' for key-value pair for a HTTP query string.".format(TokenFormat.HTTP, TokenFormat.NETSCAPE, TokenFormat.QUERY_STRING),
+                    type=str,
+                    choices=["http", "netscape", "query-string"]
+)
+parser.add_argument("--osm-host",
+                    default="https://www.openstreetmap.org/",
+                    help="Hostname of the OSM API/website to use (e.g. 'www.openstreetmap.org' or 'master.apis.dev.openstreetmap.org'), default: %(default)s",
+                    type=str,
+)
 
 args = parser.parse_args()
 settings = {}
@@ -131,7 +141,7 @@ if r.status_code != 200 and r.status_code != 302:
     report_error("POST {}, received HTTP code {} but expected 200 or 302".format(logout_url, r.status_code))
 
 # get final cookie
-url = "{}&{}".format(location, urllib.parse.urlencode({"format": args.format}))
+url = "{}&{}".format(location, urllib.parse.urlencode({"format": str(args.format)}))
 r = requests.get(url, headers=CUSTOM_HEADER, verify=args.insecure)
 
 cookie_text = r.text
