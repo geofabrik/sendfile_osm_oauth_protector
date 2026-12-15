@@ -83,7 +83,7 @@ if consumer_url is None:
 url = consumer_url + "?action=get_authorization_url"
 r = requests.post(url, data={}, headers=CUSTOM_HEADER, verify=args.insecure)
 if r.status_code != 200:
-    report_error("POST {}, received HTTP status code {} but expected 200".format(url, r.status_code))
+    report_error("POST {}, received HTTP status code {} but expected 200: {}".format(url, r.status_code, r.text))
 json_response = json.loads(r.text)
 authorization_url = None
 state = None
@@ -102,7 +102,7 @@ login_url = osm_host + "/login?cookie_test=true"
 s = requests.Session()
 r = s.get(login_url, headers=CUSTOM_HEADER)
 if r.status_code != 200:
-    report_error("GET {}, received HTTP code {}".format(login_url, r.status_code))
+    report_error("GET {}, received HTTP code {}: {}".format(login_url, r.status_code, r.text))
 
 # login
 authenticity_token = find_authenticity_token(r.text)
@@ -117,7 +117,7 @@ r = s.get(authorization_url, headers=CUSTOM_HEADER, allow_redirects=False)
 if r.status_code != 302:
     # If authorization has been granted to the OAuth client yet, we will receive status 302. If not, status 200 should be returned and the form needs to be submitted.
     if r.status_code != 200:
-        report_error("GET {}, received HTTP code {} but expected 200".format(authorization_url, r.status_code))
+        report_error("GET {}, received HTTP code {} but expected 200: {}".format(authorization_url, r.status_code, r.text))
     authenticity_token = find_authenticity_token(r.text)
 
     post_data = {"client_id": client_id, "redirect_uri": redirect_uri, "authenticity_token": authenticity_token, "state": state, "response_type": "code", "scope": "read_prefs", "nonce": "", "code_challenge": "", "code_challenge_method": "", "commit": "Authorize"}
@@ -138,7 +138,7 @@ if "?" not in location:
 logout_url = "{}/logout".format(osm_host)
 r = s.get(logout_url, headers=CUSTOM_HEADER)
 if r.status_code != 200 and r.status_code != 302:
-    report_error("POST {}, received HTTP code {} but expected 200 or 302".format(logout_url, r.status_code))
+    report_error("POST {}, received HTTP code {} but expected 200 or 302: {}".format(logout_url, r.status_code, r.text))
 
 # get final cookie
 url = "{}&{}".format(location, urllib.parse.urlencode({"format": str(args.format)}))
