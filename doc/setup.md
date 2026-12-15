@@ -52,7 +52,7 @@ WSGIPythonPath /srv/osm-internal-auth/
     ServerAdmin webmaster@localhost
     DocumentRoot /var/www/protected_website/
 
-    WSGIDaemonProcess processes=1 threads=3 python-path=/srv/osm-internal-auth/ user=osmauth
+    WSGIDaemonProcess osmauth processes=1 threads=3 python-path=/srv/osm-internal-auth/ user=osmauth
 
     # location of the Python script with the WSGI entry points
     WSGIScriptAlias /logout/ /srv/osm-internal-auth/logout.py
@@ -62,6 +62,7 @@ WSGIPythonPath /srv/osm-internal-auth/
     WSGIScriptAlias /oauth2_callback /srv/osm-internal-auth/check_access.py
     WSGIScriptAlias / /srv/osm-internal-auth/check_access.py
 
+    WSGIProcessGroup osmauth
     WSGIApplicationGroup %{GLOBAL}
 
     <Directory /srv/osm-internal-auth/>
@@ -121,6 +122,25 @@ There are two common reasons:
 
 * You are running mod_wsgi with Python2 but have the Python3 version of the packages installed.
 * You haven't set or have set the wrong Python search path. If you installed this repository to `/foo/bar/oauth-tool/`, the `python-path` property of `WSGIDaemonProcess` should be set to `/foo/bar/oauth-tool/`
+* You defined a `WSGIDaemonProcess` but did not specifiy a name for this pool. Therefore, the first argument of this Apache directive will be used as a name.
+* You defined a `WSGIDaemonProcess` but forgot to assign a named pool using `WSGIProcessGroup`.
+
+**Request exceeded the limit of 10 internal redirects due to probable configuration error. Use 'LimitInternalRecursion' to increase the limit if necessary.**
+
+Your `config.toml` file uses a different value for `webcontent.private_prefix`
+than your Apache configuration. For example, if `webcontent.private_prefix` is
+set to `/privatefiles`, the WSGI app will rewrite the URL to `/privatefiles`.
+However your Apache configuration has a different `Alias` directory, e.g.
+`Alias /private/ /path/to/files/`. Therefore, all requests will be passed to
+the WSGI application again and endless rewrite loop begings.
+
+**ImportError: PyO3 modules compiled for CPython 3.8 or older may only be initialized once per interpreter process**
+
+The Python-Cryptography dependency of PyJWT requires to be run in the main
+Python interpreter, not in a subinterpreter. You have to set `WSGIApplication
+%{GLOBAL}` in your Apache configuration.  See the [mod_wsgi
+documentation](https://modwsgi.readthedocs.io/en/master/user-guides/application-issues.html#multiple-python-sub-interpreters)
+for details.
 
 **The requested redirect uri is malformed or doesn't match client redirect URI.**
 

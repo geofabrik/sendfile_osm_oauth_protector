@@ -14,7 +14,7 @@ document_root = "/var/www/html/"
 # https://modwsgi.readthedocs.io/en/master/user-guides/delegating-file-serving.html#the-apache-configuration
 # for details.
 # This is a mandatory setting if mod_wsgi runs in daemon mode.
-#private_prefix = "/privatefiles"
+#private_prefix = "/private"
 
 # If the path component of the URL resolves to a directory, the WSGI
 # application will search for the given file names and return the first one
