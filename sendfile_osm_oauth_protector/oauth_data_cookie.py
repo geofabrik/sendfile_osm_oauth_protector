@@ -35,13 +35,14 @@ class OAuthDataCookie(DataCookie):
     def get_oauth_session(self, path=None, state=None):
         redirect_uri = self.config.oauth2["callback"]
         if self.cookie_api:
-            redirect_uri = "{}?action=get_access_token_cookie".format(self.config.cookies["cookie_api"])
+            host_and_proto = OAuthDataCookie.reconstruct_url(environ=self.environ, with_path=False, with_qs=False, append_to_qs=None)
+            redirect_uri = "{}{}?action=get_access_token_cookie".format(host_and_proto, self.config.cookies["cookie_api"])
         if path:
             query_str_appendix = "path={}".format(urllib.parse.quote(path))
             redirect_uri = "{}?{}".format(redirect_uri, query_str_appendix)
         return OAuth2Session(self.config.oauth2["client_id"], redirect_uri=redirect_uri, scope=["openid"], state=state)
 
-    def reconstruct_url(environ, with_query_string=False, append_to_query_string=None, skip_keys=[]):
+    def reconstruct_url(environ, with_path=True, with_qs=False, append_to_qs=None, skip_keys=[]):
         """
         Reconstruct the URL.
 
@@ -49,8 +50,9 @@ class OAuthDataCookie(DataCookie):
 
         Args:
             environ (Dictionary): contains CGI environment variables (see PEP 0333)
-            with_query_string (Boolean): add the query string if any
-            append_to_query_string (str): append this ESCAPED string to the query string. No leading `&` character required.
+            with_path (Boolean): add the path
+            with_qs (Boolean): add the query string if any
+            append_to_qs (str): append this ESCAPED string to the query string. No leading `&` character required.
             skip_keys (str): keys of the old query string which should not be appended to the query string
 
         Returns:
@@ -69,22 +71,22 @@ class OAuthDataCookie(DataCookie):
             else:
                 if environ["SERVER_PORT"] != "80":
                     url += ":" + environ["SERVER_PORT"]
-
-        url += urllib.parse.quote(environ.get("SCRIPT_NAME", ""))
-        url += urllib.parse.quote(environ.get("PATH_INFO", ""))
-        if with_query_string and environ.get('QUERY_STRING'):
+        if with_path:
+            url += urllib.parse.quote(environ.get("SCRIPT_NAME", ""))
+            url += urllib.parse.quote(environ.get("PATH_INFO", ""))
+        if with_qs and environ.get('QUERY_STRING'):
             qs = environ['QUERY_STRING'].split("&")
             # remove skip_key and its value from query_string
             for sk in skip_keys:
                 for p in qs:
                     if p.startswith("{}=".format(sk)):
                         qs.remove(p)
-            if append_to_query_string is not None:
-                qs.append(append_to_query_string)
+            if append_to_qs:
+                qs.append(append_to_qs)
             url += '?' + "&".join(qs)
         else:
-            if append_to_query_string is not None:
-                url += '?' + append_to_query_string
+            if append_to_qs:
+                url += '?' + append_to_qs
         return url
 
     def get_authorization_url(self):

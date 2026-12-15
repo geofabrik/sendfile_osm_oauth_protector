@@ -157,7 +157,7 @@ def show_landing_page(environ, start_response, path):
         sys.stderr.write("Exception: Failed to find template {} at {}\n".format(err.name, config.templates["templates_path"]))
         return respond_error("500 Internal Server Error", start_response, "Failed to find template")
     params = config.landing_page_template
-    url = OAuthDataCookie.reconstruct_url(environ, True, "landing_page=true", [config.oauth2["landing_page_url_param"]])
+    url = OAuthDataCookie.reconstruct_url(environ=environ, with_path=True, with_qs=True, append_to_qs="landing_page=true", skip_keys=[config.oauth2["landing_page_url_param"]])
     try:
         site = template.render(link_url=url, params=params, path=path).encode("utf-8")
     except jinja2.exceptions.TemplateError as err:
