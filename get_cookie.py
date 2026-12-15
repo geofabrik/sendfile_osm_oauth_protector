@@ -22,12 +22,12 @@ def get_authorization_url(environ, start_response):
     oauth_cookie = OAuthDataCookie(config, environ, True)
     oauth = oauth_cookie.get_oauth_session()
     redirect_uri = oauth.redirect_uri
-    authorization_url, state = oauth.authorization_url(config.AUTHORIZATION_URL)
+    authorization_url, state = oauth.authorization_url(config.oauth2["authorization_url"])
 
     result = {
         "authorization_url": authorization_url,
         "state": state,
-        "client_id": config.CLIENT_ID,
+        "client_id": config.oauth2["client_id"],
         "redirect_uri": redirect_uri,
     }
     result_enc = json.dumps(result).encode("utf-8")
