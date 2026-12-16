@@ -50,7 +50,8 @@ WSGIPythonPath /srv/osm-internal-auth/
     ServerName protected.example.com
 
     ServerAdmin webmaster@localhost
-    DocumentRoot /var/www/protected_website/
+    # Document root should point to a directory where no sensitive resources are located.
+    DocumentRoot /var/www/public_content
 
     WSGIDaemonProcess osmauth processes=1 threads=3 python-path=/srv/osm-internal-auth/ user=osmauth
 
@@ -78,7 +79,13 @@ WSGIPythonPath /srv/osm-internal-auth/
     # See https://modwsgi.readthedocs.io/en/master/user-guides/delegating-file-serving.html#the-apache-configuration
     # for details.
     Alias /private/ /var/www/protected_website/
+
+    # Alternative: If your Apache is a reverse proxy for a service which speaks HTTP itself,
+    # you can replace Alias by ProxyPass:
+    #ProxyPass /private/ http://127.0.0.1:8000/
+
     RewriteEngine On
+    # External requests for /private are forbidden, internal (rewritten by osm-internal-auth) will pass.
     RewriteCond %{THE_REQUEST} ^\S+\s/private/
     RewriteRule ^/private/ - [F]
 

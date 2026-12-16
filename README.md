@@ -1,14 +1,17 @@
 # sendfile-osm-oauth-protector
 
-This tool is designed as an drop-in replacement for websites whose content is
-served as static files (not generated dynamically by a PHP, Node.JS, Python or whatever software)
-by Apache and which should only be accessible to OpenStreetMap contributors.
+This tool is designed as an drop-in replacement for web applications which
+should only be accessible to OpenStreetMap contributors.
 
 The OpenStreetMap contributor is asked to authorize read access to the user's
 OpenStreetMap settings.  Sendfile-osm-oauth-protector will use the granted
-access to verify that an OpenStreetMap contributor.  If the verification
-succeeds, the contributor gets a cookie. The cookie contains the encrypted and
-signed access token granted to Sendfile-osm-oauth-protector.
+access to verify that an OpenStreetMap contributor. If the verification
+succeeds, the contributor gets a JSON Web Token as a cookie.
+
+The web application can either consists of static files or it can be served
+via a reverse proxy. Sendfile-osm-oauth-protector supports both use cases.
+This tool is designed to be used with Apache and mod_wsgi on Linux. If mod_wsgi is not
+run in daemon mode, only static file hosting is supported.
 
 This repository also contains a client program written in Python to retrieve
 automate the authentication and OAuth authorization process to make it possible
