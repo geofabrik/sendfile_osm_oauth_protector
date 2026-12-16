@@ -17,6 +17,23 @@ This repository also contains a client program written in Python to retrieve
 automate the authentication and OAuth authorization process to make it possible
 to access the protected ressources without human interaction.
 
+Application administrators using this tool can decide which requirements a user
+has to meet:
+
+* The user has an OpenStreetMap account and is logged in (default, cannot be disabled).
+* The account is older than *n* hours.
+* The account has more than *n* changesets.
+* The user is not blocked.
+
+These information will NOT be stored in the JSON Web Token.
+
+The informaton for these requirements are retrieved from the OpenStreetMap API
+when the JSON Web Token is created or renewed due to expiry. In the meantime,
+any changes to the users' properties (e.g. increased number of changesets) will
+not be taken into account unless they log out and log in again.
+
+If multiple criteria are selected, they are combined using an `AND` operator.
+
 ## Requirements
 
 ### Client

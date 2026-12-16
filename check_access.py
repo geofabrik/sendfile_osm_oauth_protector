@@ -250,7 +250,7 @@ def application(environ, start_response):
                 return redirect("302 Found (Moved Temporarily)", url, start_response, oauth_cookie)
         except OAuthError as err:
             return respond_error(err.error_message, start_response, str(err))
-        return deny_access(oauth_cookie, start_response, "It was not possible to check if you are an OSM contributor. Did you revoke OAuth access for this application?")
+        return deny_access(oauth_cookie, start_response, "It was not possible to check if you are permitted to request the protected resource. Did you revoke OAuth access for this application? Are you an OpenStreetMap contributor? Do you meet the requirements to access this service at all?")
     elif auth_state == AuthenticationState.SHOW_LANDING_PAGE:
         return show_landing_page(environ, start_response, path_info)
     elif auth_state == AuthenticationState.OAUTH_ACCESS_TOKEN_VALID:

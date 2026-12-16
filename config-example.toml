@@ -73,6 +73,21 @@ client_secret = "A7650-example-example-unh444tvfrcdexyX8USzzz"
 # informing them about the terms of service.
 landing_page_url_param = "landing_page"
 
+# You can configure requirements the user must meet in order to be permitted
+# to access the protected resource. By default, all clients must have an OpenStreetMap
+# account. You cannot disable that.
+# Requirements are only checked when the token is created (and when it is renewed
+# due to expiry.
+[user_requirements]
+# Minimum changeset count, defaults to 0.
+#min_changesets = 0
+
+# Minimum account age in hours, defaults to 0.
+#min_age_hours = 0
+
+# Ban users with active blocks, disabled by default.
+#unblocked_only = false
+
 [cookies]
 # An at least 64 byte long random ASCII string used as key for HMAC. Keep this secret!
 # This setting is mandatory.

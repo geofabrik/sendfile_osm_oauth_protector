@@ -51,6 +51,12 @@ class Config:
             "callback": None,
             "client_id": None,
             "client_secret": None,
+            "_scope": ["openid"],
+        }
+        self.user_requirements = {
+            "min_changesets": 0,
+            "min_age_hours": 0,
+            "unblocked_only": False,
         }
         self.cookies = {
             "key": None,
@@ -66,11 +72,14 @@ class Config:
             "index_listing": "index.tmpl",
         }
         self.landing_page_template = {}
-        keys = ["webcontent", "mime_types", "oauth2", "cookies", "templates", "landing_page_template"]
+        keys = ["webcontent", "mime_types", "oauth2", "cookies", "templates", "user_requirements", "landing_page_template"]
         for group_name in keys:
             obj = getattr(self, group_name)
             dd = d[group_name]
             for k, v in dd.items():
+                if k.startswith("_"):
+                    # Keys starting with a underscore cannot be set by user.
+                    continue
                 obj[k] = v
             # Check that all mandatory values are set
             for k, v in obj.items():
@@ -82,3 +91,7 @@ class Config:
         templates_path = pathlib.Path(self.templates["templates_path"])
         if not templates_path.is_absolute():
             self.templates["templates_path"] = Config.path_relative_to_script(pathlib.Path(os.path.join("..", templates_path)))
+        # Add scopes required to resolve user_requirements
+        requi = self.user_requirements
+        if requi["min_changesets"] > 0 or requi["min_age_hours"] > 0 or requi["unblocked_only"]:
+            self.oauth2["_scope"].append("read_prefs")
