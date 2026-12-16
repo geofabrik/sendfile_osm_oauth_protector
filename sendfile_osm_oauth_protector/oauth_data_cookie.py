@@ -40,7 +40,7 @@ class OAuthDataCookie(DataCookie):
         if path:
             query_str_appendix = "path={}".format(urllib.parse.quote(path))
             redirect_uri = "{}?{}".format(redirect_uri, query_str_appendix)
-        return OAuth2Session(self.config.oauth2["client_id"], redirect_uri=redirect_uri, scope=["openid"], state=state)
+        return OAuth2Session(self.config.oauth2["client_id"], redirect_uri=redirect_uri, scope=self.config.oauth2["_scope"], state=state)
 
     def reconstruct_url(environ, with_path=True, with_qs=False, append_to_qs=None, skip_keys=[]):
         """
@@ -224,19 +224,43 @@ class OAuthDataCookie(DataCookie):
         Raises:
             OAuthError: failed to get a connection to the OSM API or the API responded with code 500
         """
-        try:
-            r = self._api_request("permissions.json")
-        except ConnectionError as err:
-            raise OAuthError("failed to (re)check the authorization", "502 Bad Gateway") from err
-        if r.status_code == 500:
-            raise OAuthError("received error 500 when (re)checking the authorization", "502 Bad Gateway")
+        r = self._api_request("permissions.json")
         if r.status_code != 200:
             return False
         api_response = r.json()
         if type(api_response) is not dict:
             raise OAuthError("Failed to parse response of OSM API when checking the authorization", "502 Bad Gateway")
         permissions = api_response.get("permissions", [])
-        return "allow_openid" in permissions
+        # Check if all permissions required 
+        if not all(x in permissions for x in self.config.oauth2["_scope"]):
+            raise OAuthError("You did not grant sufficient permissions in order to check if you are entitled to access the protected resource.", "403 Forbidden")
+        return self._test_user_requirements()
+
+    def _test_user_requirements(self):
+        # Check if we have to make a second API call at all.
+        requi = self.config.user_requirements
+        if requi["min_changesets"] <= 0 and requi["min_age_hours"] <= 0 and not requi["unblocked_only"]:
+            return True
+        r = self._api_request("user/details.json")
+        if r.status_code != 200:
+            return False
+        data = r.json()
+        if type(data) is not dict:
+            raise OAuthError("Failed to parse response of OSM API when checking further authorization requirements", "502 Bad Gateway")
+        result = True
+        try:
+            result = result and data.get("changesets", {}).get("count", 0) > requi["min_changesets"]
+            account_hours = 0
+            account_created_str = data.get("account_created")
+            if account_created_str:
+                account_created = datetime.datetime.fromisoformat(account_created_str)
+                account_hours = (datetime.datetime.now(timezone.utc) - account_created).total_seconds() / 3600
+            result = result and account_hours >= requi["min_age_hours"]
+        except (ValueError, KeyError):
+            raise OAuthError("Failed to parse response of OSM API when processing account age information", "502 Bad Gateway")
+        active_blocks = data.get("blocks", {}).get("received", {}).get("active", 0) > 0
+        result = result and (not requi["unblocked_only"] or active_blocks == 0)
+        return result
 
     def _api_request(self, path):
         """Make a HTTP GET request to the OSM API.
@@ -252,7 +276,15 @@ class OAuthDataCookie(DataCookie):
             "Authorization": "Bearer {}".format(self.access_token),
             "User-Agent": "{} @ {}".format(OAuthDataCookie.user_agent, self.config.cookies["domain"]),
         }
-        return requests.get(url=url, headers=headers)
+        try:
+            r = requests.get(url=url, headers=headers)
+        except ConnectionError as err:
+            raise OAuthError("failed to (re)check the authorization", "502 Bad Gateway") from err
+        if r.status_code == 500:
+            raise OAuthError("received error 500 when (re)checking the authorization", "502 Bad Gateway")
+        if r.status_code != 200:
+            return False
+        return r
 
     def output(self, output_format=TokenFormat.HTTP):
         """
